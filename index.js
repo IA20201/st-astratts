@@ -1,13 +1,12 @@
 (function () {
-    const extensionName = "st-indextts2";
+    const extensionName = "st-astratts";
     const extensionFolderPath = `scripts/extensions/third-party/${extensionName}/`;
 
     // ==================== Default Settings ====================
     const defaultSettings = {
-        apiUrl: 'http://127.0.0.1:7880/v1/audio/speech',
-        cloningUrl: 'http://127.0.0.1:7880/api/v1/indextts2_cloning',
-        model: 'index-tts2',
-        defaultVoice: 'default.wav',
+        apiUrl: 'http://127.0.0.1:5000/api/tts/predict',
+        defaultAvatarId: 'default',
+        defaultReferenceId: 'default',
         speed: 1.0,
         volume: 1.0,
         parsingMode: 'gal', // 'gal' | 'audiobook'
@@ -16,7 +15,7 @@
         cacheImportPath: '\\\\SillyTavern\\\\data\\\\TTSsound',
         // VN format: [角色|表情]|「对话」 or [旁白]|描述
         vnRegex: '^\\[([^\\]|]+)(?:\\|[^\\]]*)?\\]\\|(.+)$',
-        voiceMap: {}, // { cardId: { characterName: "voice.wav" } }
+        voiceMap: {}, // { cardId: { characterName: "avatarId" } }
         // 输出正则过滤：在文本进入 TTS 处理流程前，按顺序执行正则替换
         regexFilters: [
             { enabled: true, regex: '/<think>[\\s\\S]*?<\\/think>\\n?/g', replacement: '' }
@@ -61,7 +60,7 @@
                 return window.SillyTavern.getContext();
             }
         } catch (e) {
-            console.warn('[IndexTTS2] getContext error:', e);
+            console.warn('[AstraTTS] getContext error:', e);
         }
         return null;
     }
@@ -100,7 +99,7 @@
         let root = null;
         if (contextStore && contextStore[extensionName] && typeof contextStore[extensionName] === 'object') {
             root = contextStore[extensionName];
-            console.debug('[IndexTTS2] Settings loaded from Context');
+            console.debug('[AstraTTS] Settings loaded from Context');
         }
 
         // ========== 第二步：迁移旧格式 / 全新初始化 ==========
@@ -112,7 +111,7 @@
             delete migratedPreset.selected_preset;
             delete migratedPreset.presets;
             root = { selected_preset: 'Default', presets: { 'Default': migratedPreset } };
-            console.log('[IndexTTS2] Migrated/initialized preset architecture');
+            console.log('[AstraTTS] Migrated/initialized preset architecture');
         }
 
         // ========== 第三步：写入 Context（确保后续 saveSettings 能持久化） ==========
@@ -150,14 +149,14 @@
     function saveSettings() {
         const ctx = getContext();
         if (!ctx?.extensionSettings) {
-            console.warn('[IndexTTS2] saveSettings: Context not available, cannot persist');
+            console.warn('[AstraTTS] saveSettings: Context not available, cannot persist');
             return;
         }
 
         // 确保当前内存中的设置已写入 Context
         const root = ctx.extensionSettings[extensionName];
         if (!root) {
-            console.warn('[IndexTTS2] saveSettings: no root data in Context, skipping');
+            console.warn('[AstraTTS] saveSettings: no root data in Context, skipping');
             return;
         }
 
@@ -167,7 +166,7 @@
         } else if (typeof ctx.saveSettings === 'function') {
             ctx.saveSettings();
         } else {
-            console.warn('[IndexTTS2] saveSettings: no save function available on Context');
+            console.warn('[AstraTTS] saveSettings: no save function available on Context');
         }
     }
 
@@ -206,7 +205,7 @@
                 return `group_${ctx.groupId}`;
             }
         } catch (e) {
-            console.error('[IndexTTS2] getCardId error:', e);
+            console.error('[AstraTTS] getCardId error:', e);
         }
         return 'default';
     }
@@ -250,7 +249,7 @@
             link.rel = 'stylesheet';
             link.href = `${extensionFolderPath}style.css`;
             document.head.appendChild(link);
-            console.log('[IndexTTS2] CSS loaded');
+            console.log('[AstraTTS] CSS loaded');
         }
     }
 
@@ -287,7 +286,7 @@
                 });
             });
         } catch (e) {
-            console.warn('[IndexTTS2] clearMemoryAudioCache error:', e);
+            console.warn('[AstraTTS] clearMemoryAudioCache error:', e);
         }
         Object.keys(audioCache).forEach(k => delete audioCache[k]);
 
@@ -330,7 +329,7 @@
         try {
             return btoa(unescape(encodeURIComponent(str)));
         } catch (e) {
-            console.warn('[IndexTTS2] utf8ToBase64 error:', e);
+            console.warn('[AstraTTS] utf8ToBase64 error:', e);
             return '';
         }
     }
@@ -339,7 +338,7 @@
         try {
             return decodeURIComponent(escape(atob(str)));
         } catch (e) {
-            console.warn('[IndexTTS2] base64ToUtf8 error:', e);
+            console.warn('[AstraTTS] base64ToUtf8 error:', e);
             return '';
         }
     }
@@ -352,13 +351,13 @@
             if (dbPromise) return dbPromise;
             dbPromise = new Promise((resolve, reject) => {
                 if (!window.indexedDB) {
-                    console.warn('[IndexTTS2] indexedDB not supported, audio cache disabled');
+                    console.warn('[AstraTTS] indexedDB not supported, audio cache disabled');
                     resolve(null);
                     return;
                 }
                 const request = window.indexedDB.open('IndexTTS_Store', 2);
                 request.onerror = () => {
-                    console.error('[IndexTTS2] indexedDB open error:', request.error);
+                    console.error('[AstraTTS] indexedDB open error:', request.error);
                     resolve(null);
                 };
                 request.onupgradeneeded = (event) => {
@@ -387,11 +386,11 @@
                 const req = store.put(record);
                 tx.oncomplete = () => resolve();
                 tx.onerror = () => {
-                    console.error('[IndexTTS2] saveAudio error:', tx.error);
+                    console.error('[AstraTTS] saveAudio error:', tx.error);
                     reject(tx.error);
                 };
                 req.onerror = () => {
-                    console.error('[IndexTTS2] saveAudio request error:', req.error);
+                    console.error('[AstraTTS] saveAudio request error:', req.error);
                 };
             });
         }
@@ -407,7 +406,7 @@
                     resolve(req.result || null);
                 };
                 req.onerror = () => {
-                    console.error('[IndexTTS2] getAudio error:', req.error);
+                    console.error('[AstraTTS] getAudio error:', req.error);
                     reject(req.error);
                 };
             });
@@ -424,7 +423,7 @@
                     resolve(req.result || []);
                 };
                 req.onerror = () => {
-                    console.error('[IndexTTS2] getAllAudios error:', req.error);
+                    console.error('[AstraTTS] getAllAudios error:', req.error);
                     reject(req.error);
                 };
             });
@@ -439,11 +438,11 @@
                 const req = store.clear();
                 tx.oncomplete = () => resolve();
                 tx.onerror = () => {
-                    console.error('[IndexTTS2] clearAllAudios error:', tx.error);
+                    console.error('[AstraTTS] clearAllAudios error:', tx.error);
                     reject(tx.error);
                 };
                 req.onerror = () => {
-                    console.error('[IndexTTS2] clearAllAudios request error:', req.error);
+                    console.error('[AstraTTS] clearAllAudios request error:', req.error);
                 };
             });
         }
@@ -492,10 +491,10 @@
                 const handle = await AudioStorage.getConfig('localDirHandle');
                 if (handle) {
                     dirHandle = handle;
-                    console.log('[IndexTTS2] LocalRepo handle restored');
+                    console.log('[AstraTTS] LocalRepo handle restored');
                 }
             } catch (e) {
-                console.warn('[IndexTTS2] LocalRepo init error:', e);
+                console.warn('[AstraTTS] LocalRepo init error:', e);
             }
         }
 
@@ -514,7 +513,7 @@
                 if ((await dirHandle.queryPermission(opts)) === 'granted') return true;
                 if ((await dirHandle.requestPermission(opts)) === 'granted') return true;
             } catch (e) {
-                console.warn('[IndexTTS2] Permission request failed:', e);
+                console.warn('[AstraTTS] Permission request failed:', e);
             }
             return false;
         }
@@ -534,7 +533,7 @@
                 return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
             }
         } catch (e) {
-            console.warn('[IndexTTS2] generateHash subtle error, fallback to simple hash:', e);
+            console.warn('[AstraTTS] generateHash subtle error, fallback to simple hash:', e);
         }
         // Fallback simple hash（相同输入仍然保持一致）
         let hash = 0;
@@ -548,7 +547,7 @@
 
     // ==================== Audio Transcoding ====================
     async function convertToWav(file) {
-        console.log(`[IndexTTS2] Converting: ${file.name} (${file.type}, ${file.size} bytes)`);
+        console.log(`[AstraTTS] Converting: ${file.name} (${file.type}, ${file.size} bytes)`);
 
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
@@ -557,7 +556,7 @@
                     const arrayBuffer = reader.result;
                     const audioContext = new (window.AudioContext || window.webkitAudioContext)();
                     const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-                    console.log(`[IndexTTS2] Audio: ${audioBuffer.duration.toFixed(2)}s, ${audioBuffer.sampleRate}Hz`);
+                    console.log(`[AstraTTS] Audio: ${audioBuffer.duration.toFixed(2)}s, ${audioBuffer.sampleRate}Hz`);
 
                     const wavBlob = audioBufferToWav(audioBuffer);
                     const base64 = await blobToBase64Pure(wavBlob);
@@ -565,7 +564,7 @@
                     audioContext.close();
                     resolve(base64);
                 } catch (e) {
-                    console.error('[IndexTTS2] Transcode error:', e);
+                    console.error('[AstraTTS] Transcode error:', e);
                     reject(e);
                 }
             };
@@ -687,7 +686,7 @@
 
             return null;
         } catch (e) {
-            console.error('[IndexTTS2] parseVNLine error:', e);
+            console.error('[AstraTTS] parseVNLine error:', e);
         }
         return null;
     }
@@ -707,7 +706,7 @@
             try {
                 return new RegExp(match[1], match[2]);
             } catch (e) {
-                console.warn('[IndexTTS2] Invalid regex pattern:', regexStr, e.message);
+                console.warn('[AstraTTS] Invalid regex pattern:', regexStr, e.message);
                 return null;
             }
         }
@@ -715,7 +714,7 @@
         try {
             return new RegExp(trimmed, 'g');
         } catch (e) {
-            console.warn('[IndexTTS2] Invalid regex (raw):', regexStr, e.message);
+            console.warn('[AstraTTS] Invalid regex (raw):', regexStr, e.message);
             return null;
         }
     }
@@ -739,16 +738,16 @@
             try {
                 const regex = parseRegexString(filter.regex);
                 if (!regex) {
-                    console.warn(`[IndexTTS2] Regex filter #${i + 1} skipped: invalid pattern`);
+                    console.warn(`[AstraTTS] Regex filter #${i + 1} skipped: invalid pattern`);
                     continue;
                 }
                 const before = result;
                 result = result.replace(regex, filter.replacement || '');
                 if (before !== result) {
-                    console.debug(`[IndexTTS2] Regex filter #${i + 1} applied, removed ${before.length - result.length} chars`);
+                    console.debug(`[AstraTTS] Regex filter #${i + 1} applied, removed ${before.length - result.length} chars`);
                 }
             } catch (e) {
-                console.warn(`[IndexTTS2] Regex filter #${i + 1} execution error:`, e.message);
+                console.warn(`[AstraTTS] Regex filter #${i + 1} execution error:`, e.message);
                 // 单条规则错误不影响其他规则和整个流程
             }
         }
@@ -774,57 +773,49 @@
     }
 
     // ==================== TTS API & Cache Flow ====================
-    async function ensureAudioRecord({ text, character, voice, allowFetch = true, emotion = null }) {
+    async function ensureAudioRecord({ text, character, avatarId, allowFetch = true, emotion = null }) {
         if (!text?.trim()) return null;
         const settings = getSettings();
-        // Use default voice if specific voice not set, UNLESS we want to be strict (but ensureAudioRecord is usually for playback).
-        // For inference skipping, we check before calling this.
-        const normVoice = ensureWavSuffix(voice || settings.defaultVoice);
+        // Use default avatarId if specific avatarId not set
+        const finalAvatarId = avatarId || settings.defaultAvatarId;
+        const referenceId = settings.defaultReferenceId || 'default';
         const speed = parseFloat(settings.speed || 1.0) || 1.0;
         const volume = parseFloat(settings.volume || 1.0) || 1.0;
-        const hash = await generateHash(character || 'Unknown', normVoice, text, speed, volume, emotion);
+        const hash = await generateHash(character || 'Unknown', finalAvatarId, text, speed, volume, emotion);
 
         // 先查 IndexedDB 缓存
         try {
             const cached = await AudioStorage.getAudio(hash);
             if (cached && cached.blob) {
-                console.log('[IndexTTS2] [Cache Hit]', hash);
+                console.log('[AstraTTS] [Cache Hit]', hash);
                 return {
                     hash,
                     blob: cached.blob,
                     character,
                     text,
-                    voice: normVoice,
+                    avatarId: finalAvatarId,
+                    referenceId,
                     speed,
                     volume,
                     isCached: true
                 };
             }
         } catch (e) {
-            console.warn('[IndexTTS2] getAudio failed, fallback to API:', e);
+            console.warn('[AstraTTS] getAudio failed, fallback to API:', e);
         }
 
         if (!allowFetch) {
-            console.log('[IndexTTS2] Auto-inference disabled & cache miss, skipping API request.');
+            console.log('[AstraTTS] Auto-inference disabled & cache miss, skipping API request.');
             return null;
         }
 
-        console.log('[IndexTTS2] [API Request]', hash);
+        console.log('[AstraTTS] [API Request]', hash);
         const payload = {
-            model: settings.model,
-            input: text,
-            voice: normVoice,
-            response_format: 'wav',
+            text: text,
+            avatarId: finalAvatarId,
+            referenceId: referenceId,
             speed: speed,
         };
-        if (emotion) {
-            const emoVec = emotion.split(',').map(v => parseFloat(v.trim()));
-            if (emoVec.length === 8 && emoVec.every(v => !isNaN(v))) {
-                payload.emo_control_method = 2;
-                payload.emo_vec = emoVec;
-                payload.emo_weight = 0.6;
-            }
-        }
 
         try {
             const res = await fetch(settings.apiUrl, {
@@ -845,7 +836,8 @@
                 blob,
                 character,
                 text,
-                voice: normVoice,
+                avatarId: finalAvatarId,
+                referenceId,
                 speed,
                 volume,
                 timestamp: Date.now(),
@@ -854,12 +846,12 @@
 
             // 持久化保存
             AudioStorage.saveAudio(record).catch(e => {
-                console.warn('[IndexTTS2] saveAudio failed:', e);
+                console.warn('[AstraTTS] saveAudio failed:', e);
             });
 
             return record;
         } catch (e) {
-            console.error('[IndexTTS2] TTS API Error:', e);
+            console.error('[AstraTTS] TTS API Error:', e);
             if (e instanceof TypeError || (e.message && (e.message.includes('Failed to fetch') || e.message.includes('NetworkError')))) {
                 console.warn('后端离线，仅使用本地缓存');
                 return null;
@@ -895,7 +887,7 @@
             // 查找完全匹配的文本内容记录
             const recordInCache = audioCache[mesId].find(r => r.text === cleanText);
             if (recordInCache && recordInCache.blobUrl) {
-                console.log('[IndexTTS2] Memory Cache Hit for playSingleLine:', mesId);
+                console.log('[AstraTTS] Memory Cache Hit for playSingleLine:', mesId);
                 // 直接使用已有的 blobUrl 播放，绕过磁盘 IO 和 API
                 playAudioFromRecord({
                     blobUrl: recordInCache.blobUrl,
@@ -912,7 +904,7 @@
 
         let record;
         try {
-            record = await ensureAudioRecord({ text, character, voice: finalVoice, allowFetch, emotion });
+            record = await ensureAudioRecord({ text, character, avatarId: finalVoice, allowFetch, emotion });
             if (!record) return;
         } catch (e) {
             if (window.toastr) window.toastr.error('TTS失败: ' + e.message);
@@ -979,7 +971,7 @@
             if (window.toastr) window.toastr.success('播放中...');
         } catch (e) {
             cleanup();
-            console.error('[IndexTTS2] Audio play error:', e);
+            console.error('[AstraTTS] Audio play error:', e);
             if (window.toastr) window.toastr.error('播放失败: ' + e.message);
         }
     }
@@ -992,7 +984,7 @@
     // ==================== Voice Cloning ====================
     async function cloneVoice(characterName, base64Audio) {
         const settings = getSettings();
-        console.log(`[IndexTTS2] Clone: ${characterName}, base64 len=${base64Audio.length}`);
+        console.log(`[AstraTTS] Clone: ${characterName}, base64 len=${base64Audio.length}`);
 
         try {
             const res = await fetch(settings.cloningUrl, {
@@ -1007,7 +999,7 @@
             });
 
             const text = await res.text();
-            console.log(`[IndexTTS2] Clone response: ${res.status}`, text);
+            console.log(`[AstraTTS] Clone response: ${res.status}`, text);
 
             if (!res.ok) {
                 if (window.toastr) window.toastr.error(`克隆失败 HTTP ${res.status}`);
@@ -1022,7 +1014,7 @@
             }
             return null;
         } catch (e) {
-            console.error('[IndexTTS2] Clone Error:', e);
+            console.error('[AstraTTS] Clone Error:', e);
             if (window.toastr) window.toastr.error('克隆失败: ' + e.message);
             return null;
         }
@@ -1053,7 +1045,7 @@
                             <span class="indextts-drop-text">${voice || '未配置 (拖拽上传)'}</span>
                             <input type="file" class="indextts-file-input" accept="audio/*" style="display:none;">
                         </div>
-                        <input type="text" class="indextts-voice-input text_pole" data-char="${char}" value="${voice || ''}" placeholder="文件名.wav">
+                        <input type="text" class="indextts-voice-input text_pole" data-char="${char}" value="${voice || ''}" placeholder="音色ID (如 chenxing)">
                         <div class="indextts-del-btn" data-char="${char}" title="删除配置"><i class="fa-solid fa-trash"></i></div>
                     </div>
                 </div>
@@ -1188,7 +1180,7 @@
                 const char = input.dataset.char;
                 let val = input.value.trim();
                 if (val) {
-                    voiceMap[char] = ensureWavSuffix(val);
+                    voiceMap[char] = val;
                 } else {
                     // If manually added and cleared, do we delete?
                     // Proposal: keep key if it was manually added?
@@ -1286,24 +1278,14 @@
     }
 
     async function handleUpload(char, file, dropText, voiceInput) {
+        // AstraTTS: 提取文件名（不含扩展名）作为音色 ID
+        // 实际音色需要在 AstraTTS 的 config.yaml 中配置
+        const nameWithoutExt = file.name.replace(/\.[^.]+$/, '');
         if (dropText) {
-            dropText.textContent = '转码并克隆中...';
-            dropText.className = 'indextts-drop-text cloning';
+            dropText.textContent = nameWithoutExt;
+            dropText.className = 'indextts-drop-text success';
         }
-
-        try {
-            const base64 = await convertToWav(file);
-            const id = await cloneVoice(char, base64);
-            if (id) {
-                const finalId = ensureWavSuffix(id);
-                if (dropText) { dropText.textContent = finalId; dropText.className = 'indextts-drop-text success'; }
-                if (voiceInput) voiceInput.value = finalId;
-            } else {
-                if (dropText) { dropText.textContent = '失败'; dropText.className = 'indextts-drop-text error'; }
-            }
-        } catch (e) {
-            if (dropText) { dropText.textContent = '错误'; dropText.className = 'indextts-drop-text error'; }
-        }
+        if (voiceInput) voiceInput.value = nameWithoutExt;
     }
 
     // ==================== Message UI Injection ====================
@@ -1494,17 +1476,17 @@
                     const chatEntry = ctx.chat[parseInt(mesId)];
                     if (chatEntry && typeof chatEntry.mes === 'string') {
                         rawSource = chatEntry.mes;
-                        console.debug('[IndexTTS2][Audiobook] Source-first: extracted raw text from chat[' + mesId + '], length=' + rawSource.length);
+                        console.debug('[AstraTTS][Audiobook] Source-first: extracted raw text from chat[' + mesId + '], length=' + rawSource.length);
                     }
                 }
             } catch (e) {
-                console.warn('[IndexTTS2][Audiobook] Source-first extraction failed, falling back to DOM:', e.message);
+                console.warn('[AstraTTS][Audiobook] Source-first extraction failed, falling back to DOM:', e.message);
             }
 
             // 兜底：如果从上下文取不到，回退到 DOM 文本（已经过之前的正则过滤）
             if (!rawSource) {
                 rawSource = textContent;
-                console.debug('[IndexTTS2][Audiobook] Fallback: using DOM textContent');
+                console.debug('[AstraTTS][Audiobook] Fallback: using DOM textContent');
             }
 
             // ====== 正则过滤：在拆句前立即剥离 <think> 等垃圾内容 ======
@@ -1528,7 +1510,7 @@
             for (const seg of segments) {
                 const trimmed = seg.trim();
                 if (!trimmed) continue; // 静默跳过空字符串
-                result.push({ text: trimmed, character: 'Narrator', voice: settings.defaultVoice });
+                result.push({ text: trimmed, character: 'Narrator', voice: settings.defaultAvatarId });
             }
             return result;
         }
@@ -1541,7 +1523,7 @@
             if (parsed && !parsed.isAction) {
                 const voice = voiceMap[parsed.character];
                 if (voice === undefined || voice === null || voice === '') {
-                    console.warn('[IndexTTS2] 角色未配置配音，将跳过推理:', parsed.character);
+                    console.warn('[AstraTTS] 角色未配置配音，将跳过推理:', parsed.character);
                 }
                 result.push({
                     text: parsed.dialogue,
@@ -2226,7 +2208,7 @@
                         const record = await ensureAudioRecord({
                             text: line.text,
                             character: line.character,
-                            voice: line.voice,
+                            avatarId: line.voice,
                             emotion: line.emotion,
                         });
                         if (!record) continue;
@@ -2240,7 +2222,7 @@
                             blobUrl,
                         });
                     } catch (e) {
-                        console.error('[IndexTTS2] inferMessageAudios line error:', e);
+                        console.error('[AstraTTS] inferMessageAudios line error:', e);
                     }
                 }
             }
@@ -2429,12 +2411,12 @@
                     playTrack(index + 1);
                 };
                 audio.onerror = () => {
-                    console.error('[IndexTTS2] Track error');
+                    console.error('[AstraTTS] Track error');
                     playTrack(index + 1);
                 };
 
                 audio.play().catch(e => {
-                    console.error('[IndexTTS2] Auto-play block?', e);
+                    console.error('[AstraTTS] Auto-play block?', e);
                     playTrack(index + 1);
                 });
             };
@@ -2483,7 +2465,7 @@
             playTrack(0);
 
         })().catch(e => {
-            console.error('[IndexTTS2] playMessageQueue error:', e);
+            console.error('[AstraTTS] playMessageQueue error:', e);
             if (window.toastr) window.toastr.error('播放队列出错: ' + e.message);
         });
     }
@@ -2546,7 +2528,7 @@
             <div id="indextts-settings" class="extension_settings">
                 <div class="inline-drawer">
                     <div class="inline-drawer-toggle inline-drawer-header">
-                        <b>IndexTTS2 播放器</b>
+                        <b>AstraTTS 播放器</b>
                         <i class="inline-drawer-icon fa-solid fa-circle-chevron-down"></i>
                     </div>
                     <div class="inline-drawer-content" style="display:none;">
@@ -2574,12 +2556,12 @@
                                 <input type="text" id="indextts-url" class="text_pole" value="${settings.apiUrl}">
                             </div>
                             <div class="indextts-setting-row">
-                                <label>音色克隆地址</label>
-                                <input type="text" id="indextts-clone-url" class="text_pole" value="${settings.cloningUrl}">
+                                <label>默认音色 ID</label>
+                                <input type="text" id="indextts-default-avatar" class="text_pole" value="${settings.defaultAvatarId}" placeholder="default">
                             </div>
-                             <div class="indextts-setting-row">
-                                <label>推理模型名称</label>
-                                <input type="text" id="indextts-model" class="text_pole" value="${settings.model}">
+                            <div class="indextts-setting-row">
+                                <label>默认参考音频 ID</label>
+                                <input type="text" id="indextts-default-ref" class="text_pole" value="${settings.defaultReferenceId}" placeholder="default">
                             </div>
                         </div>
 
@@ -2627,8 +2609,8 @@
                                 <input type="checkbox" id="indextts-auto-inference"${settings.autoInference === true ? ' checked' : ''}>
                             </div>
                             <div class="indextts-setting-row">
-                                <label>默认朗读音色</label>
-                                <input type="text" id="indextts-voice" class="text_pole" value="${settings.defaultVoice}">
+                                <label>默认音色 ID</label>
+                                <input type="text" id="indextts-voice" class="text_pole" value="${settings.defaultAvatarId}" placeholder="default">
                             </div>
                              <div class="indextts-setting-row">
                                 <label>默认速度: <span id="indextts-speed-val">${settings.speed}</span></label>
@@ -2696,8 +2678,8 @@
         };
 
         bindInput('#indextts-url', 'apiUrl');
-        bindInput('#indextts-clone-url', 'cloningUrl');
-        bindInput('#indextts-model', 'model');
+        bindInput('#indextts-default-avatar', 'defaultAvatarId');
+        bindInput('#indextts-default-ref', 'defaultReferenceId');
 
         // 2. Playback & Automation
         const bindSelect = (id, field) => {
@@ -2732,7 +2714,7 @@
         if (voiceInput) {
             voiceInput.onchange = (e) => {
                 const s = getSettings();
-                s.defaultVoice = ensureWavSuffix(e.target.value);
+                s.defaultAvatarId = e.target.value.trim();
                 saveSettings();
             };
         }
@@ -3093,7 +3075,7 @@
                 countEl.textContent = String(list.length || 0);
             }
         } catch (e) {
-            console.warn('[IndexTTS2] updateAudioPoolStats error:', e);
+            console.warn('[AstraTTS] updateAudioPoolStats error:', e);
         }
     }
 
@@ -3111,7 +3093,7 @@
                 }
             }
         } catch (e) {
-            console.warn('[IndexTTS2] getAllAudioFilesFromDir error:', e);
+            console.warn('[AstraTTS] getAllAudioFilesFromDir error:', e);
         }
         return list;
     }
@@ -3166,7 +3148,7 @@
                         imported++;
                     }
                 } catch (e) {
-                    console.warn('[IndexTTS2] import file error:', f.name, e);
+                    console.warn('[AstraTTS] import file error:', f.name, e);
                 }
                 if (window.toastr && (i + 1) % 10 === 0) {
                     window.toastr.info(`正在导入: ${i + 1}/${fileHandles.length}`);
@@ -3175,7 +3157,7 @@
             if (window.toastr) window.toastr.success(`同步完成：新增 ${imported} 条，跳过已存在 ${skipped} 条`);
         } catch (e) {
             if (e.name === 'AbortError') return;
-            console.error('[IndexTTS2] importFromLocalDirectory error:', e);
+            console.error('[AstraTTS] importFromLocalDirectory error:', e);
             if (window.toastr) window.toastr.error('导入失败: ' + e.message);
         }
     }
@@ -3213,7 +3195,7 @@
             }
             if (window.toastr) window.toastr.success(`导出完成，共 ${records.length} 条`);
         } catch (e) {
-            console.error('[IndexTTS2] exportAudioCacheToFolder error:', e);
+            console.error('[AstraTTS] exportAudioCacheToFolder error:', e);
             if (window.toastr) window.toastr.error('导出失败: ' + e.message);
         }
     }
@@ -3228,7 +3210,7 @@
                 // Re-inject when message is edited
                 if (event_types.MESSAGE_EDITED) {
                     eventSource.on(event_types.MESSAGE_EDITED, (mesId) => {
-                        console.log('[IndexTTS2] MESSAGE_EDITED:', mesId);
+                        console.log('[AstraTTS] MESSAGE_EDITED:', mesId);
                         setTimeout(() => {
                             const msg = document.querySelector(`.mes[mesid="${mesId}"]`);
                             if (msg) {
@@ -3244,14 +3226,14 @@
                 // Re-inject when new message rendered
                 if (event_types.CHARACTER_MESSAGE_RENDERED) {
                     eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, () => {
-                        console.log('[IndexTTS2] CHARACTER_MESSAGE_RENDERED');
+                        console.log('[AstraTTS] CHARACTER_MESSAGE_RENDERED');
                         setTimeout(() => polling(), 100);
                     });
                 }
 
                 if (event_types.MESSAGE_RECEIVED) {
                     eventSource.on(event_types.MESSAGE_RECEIVED, async (mesId) => {
-                        console.log('[IndexTTS2] MESSAGE_RECEIVED', mesId);
+                        console.log('[AstraTTS] MESSAGE_RECEIVED', mesId);
                         // 等待 DOM 渲染
                         setTimeout(async () => {
                             polling();
@@ -3268,7 +3250,7 @@
                                     if (all.length) msg = all[all.length - 1];
                                 }
                                 if (msg) {
-                                    console.log('[IndexTTS2] Auto-inferring for message', mesId);
+                                    console.log('[AstraTTS] Auto-inferring for message', mesId);
                                     await inferMessageAudios(msg, null, true); // silent = true
                                 }
                             }
@@ -3276,10 +3258,10 @@
                     });
                 }
 
-                console.log('[IndexTTS2] Event listeners registered');
+                console.log('[AstraTTS] Event listeners registered');
             }
         } catch (e) {
-            console.log('[IndexTTS2] Event source not available, using polling only');
+            console.log('[AstraTTS] Event source not available, using polling only');
         }
 
         // Prompt Injection Logic
@@ -3305,12 +3287,12 @@
                         if (index > eventData.chat.length) index = eventData.chat.length;
 
                         eventData.chat.splice(index, 0, injection);
-                        console.log(`[IndexTTS2] Injected prompt at depth ${depth} (index ${index})`, injection);
+                        console.log(`[AstraTTS] Injected prompt at depth ${depth} (index ${index})`, injection);
                     }
                 });
             }
         } catch (e) {
-            console.error('[IndexTTS2] Prompt injection setup error:', e);
+            console.error('[AstraTTS] Prompt injection setup error:', e);
         }
     }
 
@@ -3344,10 +3326,10 @@
                         if (firstLine.voice) {
                             (async () => {
                                 const settings = getSettings();
-                                const normVoice = ensureWavSuffix(firstLine.voice || settings.defaultVoice);
+                                const avatarId = firstLine.voice || settings.defaultAvatarId;
                                 const speed = parseFloat(settings.speed || 1.0) || 1.0;
                                 const volume = parseFloat(settings.volume || 1.0) || 1.0;
-                                const hash = await generateHash(firstLine.character || 'Unknown', normVoice, firstLine.text, speed, volume, firstLine.emotion);
+                                const hash = await generateHash(firstLine.character || 'Unknown', avatarId, firstLine.text, speed, volume, firstLine.emotion);
                                 const cached = await AudioStorage.getAudio(hash);
                                 if (cached && cached.blob) {
                                     playBtn.classList.add('indextts-prepared');
@@ -3362,20 +3344,20 @@
 
     // ==================== Initialize ====================
     function init() {
-        console.log('[IndexTTS2] v12 Initializing...');
+        console.log('[AstraTTS] v12 Initializing...');
         const loadedSettings = getSettings(); // Ensure settings exist
-        console.log('[IndexTTS2] Loaded settings:', loadedSettings);
+        console.log('[AstraTTS] Loaded settings:', loadedSettings);
         LocalRepo.init();
         setupEventListeners();
         setInterval(polling, 2000);
         polling(); // Initial run
-        console.log('[IndexTTS2] v12 Ready - Stable Edition');
+        console.log('[AstraTTS] v12 Ready - Stable Edition');
 
         setTimeout(async () => {
             try {
                 const list = await AudioStorage.getAllAudios();
                 if (!list || list.length === 0) {
-                    console.log('[IndexTTS2] 缓存池为空，建议在设置中执行「扫描本地目录同步至缓存」以节省推理算力');
+                    console.log('[AstraTTS] 缓存池为空，建议在设置中执行「扫描本地目录同步至缓存」以节省推理算力');
                     if (window.toastr) window.toastr.info('缓存池为空，建议执行「扫描本地目录同步至缓存」以节省算力');
                 }
             } catch (e) { }
@@ -3390,8 +3372,8 @@
     }
 
     // ==================== Global API for iframe / 前端渲染器 ====================
-    // iframe 通过 window.parent.IndexTTS 访问，避免重复逻辑与播放冲突
-    window.IndexTTS = {
+    // iframe 通过 window.parent.AstraTTS 访问，避免重复逻辑与播放冲突
+    window.AstraTTS = {
         play: function (text, voice, character, context) {
             const ctx = context || {};
             // Requirement 2: 调用源自动识别，建立 iframe 与消息楼层的关联
