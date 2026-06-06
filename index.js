@@ -5,7 +5,7 @@
     // ==================== Default Settings ====================
     const defaultSettings = {
         apiUrl: 'http://127.0.0.1:5001/api/tts/predict',
-        defaultAvatarId: 'default',
+        defaultAvatarId: 'chenxing',
         defaultReferenceId: 'default',
         speed: 1.0,
         volume: 1.0,
