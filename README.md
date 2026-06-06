@@ -29,8 +29,9 @@
 
 1. **SillyTavern** 已安装并正常运行
 2. **AstraTTS 服务** 已启动
-   - 默认地址：`http://127.0.0.1:5000`
+   - 默认地址：`http://127.0.0.1:5001`（通过 CORS 代理）
    - API 端点：`POST /api/tts/predict`
+   - 注：AstraTTS 原生服务在 5000 端口，需通过 5001 端口的 CORS 代理访问
 
 ### 安装步骤
 
@@ -56,7 +57,7 @@
 
 | 选项 | 说明 | 默认值 |
 |------|------|--------|
-| **TTS 服务地址** | AstraTTS API 端点 | `http://127.0.0.1:5000/api/tts/predict` |
+| **TTS 服务地址** | AstraTTS API 端点 | `http://127.0.0.1:5001/api/tts/predict` |
 | **默认音色 ID** | 角色无配音时的备用音色 | `default` |
 | **默认参考音频 ID** | 参考音频 ID | `default` |
 

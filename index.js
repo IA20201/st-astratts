@@ -4,7 +4,7 @@
 
     // ==================== Default Settings ====================
     const defaultSettings = {
-        apiUrl: 'http://127.0.0.1:5000/api/tts/predict',
+        apiUrl: 'http://127.0.0.1:5001/api/tts/predict',
         defaultAvatarId: 'default',
         defaultReferenceId: 'default',
         speed: 1.0,
@@ -979,45 +979,6 @@
     // 保留旧接口，作为简单单句播放包装
     async function playTTS(text, voiceFile) {
         return playSingleLine(text, voiceFile, '', {});
-    }
-
-    // ==================== Voice Cloning ====================
-    async function cloneVoice(characterName, base64Audio) {
-        const settings = getSettings();
-        console.log(`[AstraTTS] Clone: ${characterName}, base64 len=${base64Audio.length}`);
-
-        try {
-            const res = await fetch(settings.cloningUrl, {
-                method: 'POST',
-                mode: 'cors',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    name: characterName,
-                    description: 'ST Clone',
-                    speaker_file_base64: base64Audio
-                })
-            });
-
-            const text = await res.text();
-            console.log(`[AstraTTS] Clone response: ${res.status}`, text);
-
-            if (!res.ok) {
-                if (window.toastr) window.toastr.error(`克隆失败 HTTP ${res.status}`);
-                return null;
-            }
-
-            const data = JSON.parse(text);
-            const id = data.id || data.voice_id || data.filename || data.name;
-            if (id) {
-                if (window.toastr) window.toastr.success(`克隆成功: ${id}`);
-                return id;
-            }
-            return null;
-        } catch (e) {
-            console.error('[AstraTTS] Clone Error:', e);
-            if (window.toastr) window.toastr.error('克隆失败: ' + e.message);
-            return null;
-        }
     }
 
     // ==================== Config Popup ====================
